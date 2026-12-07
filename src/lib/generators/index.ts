@@ -3,6 +3,10 @@ import type {
   ProductTierMapping,
   TargetProvider,
 } from "../types";
+import {
+  generateBundleReadme,
+  generateWebhookAdapterSource,
+} from "../webhooks/generator";
 import { generateCreemMigrationFiles } from "./creem";
 import { generatePaddleMigrationFiles } from "./paddle";
 import { generatePolarMigrationFiles } from "./polar";
@@ -20,12 +24,32 @@ export function generateProviderFiles(
   target: TargetProvider,
   customMappings?: ProductTierMapping[]
 ): GeneratedFile[] {
+  const mappings = customMappings ?? buildDefaultTierMappings(snapshot, target);
+  let baseFiles: GeneratedFile[];
+
   switch (target) {
     case "creem":
-      return generateCreemMigrationFiles(snapshot, customMappings);
+      baseFiles = generateCreemMigrationFiles(snapshot, mappings);
+      break;
     case "polar":
-      return generatePolarMigrationFiles(snapshot, customMappings);
+      baseFiles = generatePolarMigrationFiles(snapshot, mappings);
+      break;
     case "paddle":
-      return generatePaddleMigrationFiles(snapshot, customMappings);
+      baseFiles = generatePaddleMigrationFiles(snapshot, mappings);
+      break;
   }
+
+  return [
+    ...baseFiles,
+    {
+      path: "webhook-adapter.ts",
+      language: "typescript",
+      content: generateWebhookAdapterSource(target, mappings),
+    },
+    {
+      path: "README.md",
+      language: "markdown",
+      content: generateBundleReadme(target),
+    },
+  ];
 }

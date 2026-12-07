@@ -2,6 +2,7 @@ import { readFile, writeFile, mkdir } from "node:fs/promises";
 import path from "node:path";
 import { Command } from "commander";
 import { exportLemonSqueezyStore } from "../src/lib/exporters/lemonsqueezy";
+import { generateProviderFiles } from "../src/lib/generators";
 import { buildMigrationPlan, formatMigrationPlanText } from "../src/lib/plan";
 import type { TargetProvider } from "../src/lib/types";
 import {
@@ -142,12 +143,28 @@ program
   .requiredOption("--snapshot <file>", "Path to exitkit snapshot JSON")
   .requiredOption("--target <provider>", "Target provider: creem | polar | paddle")
   .option("--out <dir>", "Output directory for generated migration kit")
-  .action((opts: { snapshot: string; target: string; out?: string }) => {
+  .action(async (opts: { snapshot: string; target: string; out?: string }) => {
     const target = assertTargetProvider(opts.target);
-    const outDir = opts.out ?? `exitkit-output/${target}`;
-    console.log(
-      `Generating ${target} migration kit from ${opts.snapshot} into ${outDir}`
+    const snapshot = await loadSnapshotFromFile(opts.snapshot);
+    const outDir = path.resolve(
+      process.cwd(),
+      opts.out ?? path.join("exitkit-output", target)
     );
+    await mkdir(outDir, { recursive: true });
+
+    const files = generateProviderFiles(snapshot, target);
+    for (const file of files) {
+      const dest = path.join(outDir, file.path);
+      await mkdir(path.dirname(dest), { recursive: true });
+      await writeFile(dest, file.content, "utf8");
+    }
+
+    console.log(
+      `Generated ${files.length} ${target} migration file(s) in ${outDir}:`
+    );
+    for (const file of files) {
+      console.log(`  - ${file.path}`);
+    }
   });
 
 program.parseAsync(process.argv).catch((err) => {

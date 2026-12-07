@@ -5,4 +5,6 @@ dist/
 .env
 .env*.local
 snapshots/
+exitkit-output/
+*.tsbuildinfo
 .DS_Store
